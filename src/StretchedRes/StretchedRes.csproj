@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>StretchedRes</RootNamespace>
+    <AssemblyName>StretchedRes</AssemblyName>
+    <Description>Quickly switch to stretched resolutions for competitive gaming</Description>
+    <Company>crownsska</Company>
+    <Authors>crownsska</Authors>
+    <Product>Stretched Resolution Tool</Product>
+    <Version>1.2.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Tray icon comes from the built-in WinForms NotifyIcon — no NuGet package. -->
+    <UseWindowsForms>true</UseWindowsForms>
+
+    <!-- Publish settings for single-file .exe -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <!-- Drop WinForms implicit usings so they can't collide with WPF names (Application, MessageBox, ...). -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+</Project>
