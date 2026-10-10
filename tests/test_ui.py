@@ -66,4 +66,63 @@ def test_scaling_guide_dialog(qapp) -> None:
     gpu_info = GPUInfo(name="NVIDIA GeForce RTX 4070", vendor=GPUVendor.NVIDIA)
     dlg = ScalingGuideDialog(detected_gpu=gpu_info)
     assert dlg.vendor_combo.currentText() == "NVIDIA (GeForce)"
-    assert "NVIDIA Control Panel" in dlg.guide_view.toHtml()
+    html = dlg.guide_view.toHtml()
+    assert "NVIDIA Control Panel" in html
+    assert "Display Recovery" in html
+    assert "--restore" in html
+
+
+def test_user_profiles_in_preset_dropdown(qapp, tmp_path: Path) -> None:
+    mock_api = MockWin32DisplayAPI()
+    display_service = DisplayService(win_api=mock_api)
+    store = SettingsStore(config_dir=tmp_path)
+
+    # Save a profile first
+    settings = store.load()
+    settings.profiles["Valorant Custom"] = {
+        "name": "Valorant Custom",
+        "target_device": "\\\\.\\DISPLAY1",
+        "width": 1440,
+        "height": 1080,
+        "refresh_rate": 240,
+        "description": "Custom stretched",
+    }
+    store.save(settings)
+
+    gpu_info = GPUInfo(name="NVIDIA GeForce RTX 4070", vendor=GPUVendor.NVIDIA)
+    window = MainWindow(display_service=display_service, settings_store=store, gpu_info=gpu_info)
+
+    combo = window.display_panel.combo_presets
+    profile_items = [combo.itemText(i) for i in range(combo.count()) if "Profile: Valorant Custom" in combo.itemText(i)]
+    assert len(profile_items) == 1
+
+    # Select the profile
+    idx = [i for i in range(combo.count()) if "Profile: Valorant Custom" in combo.itemText(i)][0]
+    combo.setCurrentIndex(idx)
+
+    # Mode dimensions should be 1440x1080
+    w, h = window.display_panel._get_target_dimensions()
+    assert w == 1440
+    assert h == 1080
+    assert window.display_panel.combo_hz.currentData() == 240
+
+
+def test_persistent_preferences_restore(qapp, tmp_path: Path) -> None:
+    mock_api = MockWin32DisplayAPI()
+    display_service = DisplayService(win_api=mock_api)
+    store = SettingsStore(config_dir=tmp_path)
+
+    # Save preferences targeting DISPLAY2 and 1280x720
+    settings = store.load()
+    settings.last_device = "\\\\.\\DISPLAY2"
+    settings.last_preset_name = "1280x720"
+    store.save(settings)
+
+    gpu_info = GPUInfo(name="NVIDIA GeForce RTX 4070", vendor=GPUVendor.NVIDIA)
+    window = MainWindow(display_service=display_service, settings_store=store, gpu_info=gpu_info)
+
+    # Active display selected should be DISPLAY2
+    current_disp = window.display_panel.current_display
+    assert current_disp is not None
+    assert current_disp.device_name == "\\\\.\\DISPLAY2"
+

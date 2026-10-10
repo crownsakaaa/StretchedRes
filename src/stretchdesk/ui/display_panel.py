@@ -29,7 +29,7 @@ from stretchdesk.models.display_mode import (
 )
 from stretchdesk.services.display_service import DisplayModeChangeError, DisplayService
 from stretchdesk.services.recovery_service import RecoveryService
-from stretchdesk.storage.settings_store import SettingsStore
+from stretchdesk.storage.settings_store import ProfileConfig, SettingsStore
 
 logger = logging.getLogger(__name__)
 
@@ -124,12 +124,9 @@ class DisplayPanel(QWidget):
 
         # Presets selector
         preset_row = QHBoxLayout()
-        preset_row.addWidget(QLabel("Preset:"))
+        preset_row.addWidget(QLabel("Preset / Profile:"))
         self.combo_presets = QComboBox()
-        self.combo_presets.addItem("Select a preset...", None)
-        for preset in STANDARD_PRESETS:
-            self.combo_presets.addItem(preset.label, preset)
-        self.combo_presets.addItem("Custom Resolution...", "custom")
+        self.populate_presets()
         self.combo_presets.currentIndexChanged.connect(self._on_preset_changed)
         preset_row.addWidget(self.combo_presets, stretch=1)
         target_layout.addLayout(preset_row)
@@ -199,6 +196,25 @@ class DisplayPanel(QWidget):
         layout.addLayout(btn_bar)
         layout.addStretch()
 
+    def populate_presets(self) -> None:
+        """Populate preset dropdown with standard resolutions and user-saved profiles."""
+        self.combo_presets.blockSignals(True)
+        self.combo_presets.clear()
+        self.combo_presets.addItem("Select a preset...", None)
+
+        for preset in STANDARD_PRESETS:
+            self.combo_presets.addItem(preset.label, preset)
+
+        # Include saved user profiles if available
+        settings = self.settings_store.load()
+        if settings.profiles:
+            for prof_name, prof_data in settings.profiles.items():
+                p = ProfileConfig.from_dict(prof_data)
+                self.combo_presets.addItem(f"⭐ Profile: {p.name} ({p.width}x{p.height} @ {p.refresh_rate}Hz)", p)
+
+        self.combo_presets.addItem("Custom Resolution...", "custom")
+        self.combo_presets.blockSignals(False)
+
     def reload_displays(self) -> None:
         """Enumerate displays and refresh UI state."""
         try:
@@ -219,13 +235,16 @@ class DisplayPanel(QWidget):
         # Ensure initial snapshot is captured for safety baseline
         self.recovery_service.ensure_initial_snapshot()
 
-        primary_idx = 0
+        settings = self.settings_store.load()
+        selected_idx = 0
         for i, d in enumerate(self.displays):
             self.combo_displays.addItem(d.friendly_name, d)
-            if d.is_primary:
-                primary_idx = i
+            if settings.last_device and d.device_name == settings.last_device:
+                selected_idx = i
+            elif not settings.last_device and d.is_primary:
+                selected_idx = i
 
-        self.combo_displays.setCurrentIndex(primary_idx)
+        self.combo_displays.setCurrentIndex(selected_idx)
         self.status_message.emit(f"Discovered {len(self.displays)} active monitor(s).", "info")
 
     def _on_display_selected(self, index: int) -> None:
@@ -258,6 +277,7 @@ class DisplayPanel(QWidget):
 
     def _on_preset_changed(self, index: int) -> None:
         data = self.combo_presets.currentData()
+        preferred_hz = None
         if data == "custom":
             self.custom_frame.setVisible(True)
         elif isinstance(data, ResolutionPreset):
@@ -268,10 +288,19 @@ class DisplayPanel(QWidget):
             self.spin_height.setValue(data.height)
             self.spin_width.blockSignals(False)
             self.spin_height.blockSignals(False)
+        elif isinstance(data, ProfileConfig):
+            self.custom_frame.setVisible(False)
+            self.spin_width.blockSignals(True)
+            self.spin_height.blockSignals(True)
+            self.spin_width.setValue(data.width)
+            self.spin_height.setValue(data.height)
+            self.spin_width.blockSignals(False)
+            self.spin_height.blockSignals(False)
+            preferred_hz = data.refresh_rate
         else:
             self.custom_frame.setVisible(False)
 
-        self._update_hz_combo()
+        self._update_hz_combo(preferred_hz=preferred_hz)
 
     def _on_dimensions_changed(self) -> None:
         w = self.spin_width.value()
@@ -280,28 +309,41 @@ class DisplayPanel(QWidget):
         self._update_hz_combo()
 
     def _update_supported_presets_and_hz(self) -> None:
-        """Filter and update preset availability based on display driver support."""
+        """Filter and update preset availability based on display driver support and saved preferences."""
         if not self.current_display:
             return
 
-        # Default select the first popular 4:3 preset (1280x960) if supported, else first preset
+        settings = self.settings_store.load()
         target_idx = 1
-        for i in range(1, self.combo_presets.count()):
-            preset_data = self.combo_presets.itemData(i)
-            if isinstance(preset_data, ResolutionPreset):
-                if preset_data.name == "1280x960":
+
+        # Check if saved last preset or profile exists
+        if settings.last_preset_name:
+            for i in range(1, self.combo_presets.count()):
+                preset_data = self.combo_presets.itemData(i)
+                if isinstance(preset_data, ResolutionPreset) and preset_data.name == settings.last_preset_name:
                     target_idx = i
                     break
+                elif isinstance(preset_data, ProfileConfig) and preset_data.name == settings.last_preset_name:
+                    target_idx = i
+                    break
+        else:
+            # Default select the first popular 4:3 preset (1280x960) if supported, else first preset
+            for i in range(1, self.combo_presets.count()):
+                preset_data = self.combo_presets.itemData(i)
+                if isinstance(preset_data, ResolutionPreset) and preset_data.name == "1280x960":
+                    target_idx = i
+                    break
+
         self.combo_presets.setCurrentIndex(target_idx)
         self._update_hz_combo()
 
     def _get_target_dimensions(self) -> tuple[int, int]:
         data = self.combo_presets.currentData()
-        if isinstance(data, ResolutionPreset):
+        if isinstance(data, (ResolutionPreset, ProfileConfig)):
             return data.width, data.height
         return self.spin_width.value(), self.spin_height.value()
 
-    def _update_hz_combo(self) -> None:
+    def _update_hz_combo(self, preferred_hz: Optional[int] = None) -> None:
         self.combo_hz.clear()
         if not self.current_display:
             return
@@ -318,15 +360,16 @@ class DisplayPanel(QWidget):
 
         # Populate supported rates
         current_hz = self.current_display.current_mode.refresh_rate if self.current_display.current_mode else 60
+        target_hz = preferred_hz if preferred_hz is not None else current_hz
         selected_idx = 0
 
         for idx, hz in enumerate(rates):
             tag = " (Recommended)" if hz == rates[0] else ""
             self.combo_hz.addItem(f"{hz} Hz{tag}", hz)
-            if hz == current_hz:
+            if hz == target_hz:
                 selected_idx = idx
 
-        # Default to highest or matching current refresh rate
+        # Default to target or matching current refresh rate
         self.combo_hz.setCurrentIndex(selected_idx)
         self.lbl_mode_validation.setText(f"Driver Verified: {len(rates)} supported refresh rate(s)")
         self.lbl_mode_validation.setStyleSheet("color: #10b981; font-weight: 500;")
@@ -400,6 +443,13 @@ class DisplayPanel(QWidget):
             # Update current status
             self.current_display.current_mode = mode
             self._update_current_status_ui()
+
+            # Persist last used preferences
+            settings.last_device = device_name
+            current_data = self.combo_presets.currentData()
+            if isinstance(current_data, (ResolutionPreset, ProfileConfig)):
+                settings.last_preset_name = current_data.name
+            self.settings_store.save(settings)
 
         except DisplayModeChangeError as e:
             QMessageBox.critical(

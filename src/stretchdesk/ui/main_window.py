@@ -167,7 +167,8 @@ class MainWindow(QMainWindow):
             detected_gpu=self.gpu_info,
             parent=self,
         )
-        dlg.exec()
+        if dlg.exec():
+            self.display_panel.populate_presets()
 
     def _on_status_message(self, message: str, level: str) -> None:
         colors = {

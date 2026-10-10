@@ -148,6 +148,19 @@ class ScalingGuideDialog(QDialog):
                 {trouble_html}
             </ul>
 
+            <h3 style="color: #f1f5f9; border-bottom: 1px solid #33383f; padding-bottom: 4px;">Display Recovery & Emergency Rollback</h3>
+            <div style="background-color: #172554; border: 1px solid #1d4ed8; border-radius: 6px; padding: 12px; margin-bottom: 12px;">
+                <h4 style="color: #60a5fa; margin-top: 0;">Quick Recovery Options:</h4>
+                <ul style="padding-left: 20px; margin-bottom: 0;">
+                    <li><b>Within GUI:</b> Click the red <code>Restore Baseline Display</code> button at any time to return to your original startup resolution.</li>
+                    <li><b>Graphics Driver Reset:</b> Press <kbd style="background:#334155; padding:2px 6px; border-radius:4px;">Win + Ctrl + Shift + B</kbd> to restart the Windows graphics subsystem if the screen flickers or freezes.</li>
+                    <li><b>Emergency CLI Restore:</b> If you cannot see the desktop or the app is closed, press <kbd style="background:#334155; padding:2px 6px; border-radius:4px;">Win + R</kbd>, type <code>cmd</code>, and run:<br>
+                    <code style="background: #0f172a; padding: 4px 8px; border-radius: 4px; display: inline-block; margin-top: 4px;">StretchDesk.exe --restore</code><br>
+                    This restores all connected monitors to their startup baseline immediately without opening the GUI.</li>
+                    <li><b>Safe Mode:</b> If hardware configuration changed while a custom mode was active, rebooting Windows into Safe Mode resets display settings to default.</li>
+                </ul>
+            </div>
+
             <div style="background-color: #2b1f14; border: 1px solid #b45309; border-radius: 6px; padding: 12px; margin-top: 14px;">
                 <h4 style="color: #f59e0b; margin-top: 0;">Important Note: Valorant & Vanguard Boundaries</h4>
                 <p style="margin-bottom: 0; font-size: 12px;">
