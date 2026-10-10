@@ -30,7 +30,6 @@ from stretchdesk.models.display_mode import (
 from stretchdesk.services.display_service import DisplayModeChangeError, DisplayService
 from stretchdesk.services.recovery_service import RecoveryService
 from stretchdesk.storage.settings_store import SettingsStore
-from stretchdesk.ui.revert_dialog import RevertCountdownDialog
 
 logger = logging.getLogger(__name__)
 
@@ -401,18 +400,6 @@ class DisplayPanel(QWidget):
             # Update current status
             self.current_display.current_mode = mode
             self._update_current_status_ui()
-
-            # Safety Countdown confirmation dialog if enabled
-            if settings.auto_revert_enabled:
-                dlg = RevertCountdownDialog(mode, timeout_seconds=settings.revert_timeout_seconds, parent=self)
-                dlg.exec()
-                if not dlg.confirmed:
-                    # User clicked revert or timeout expired!
-                    logger.info("Safety countdown expired or user clicked revert. Restoring baseline...")
-                    self.recovery_service.restore_single_device(device_name)
-                    self.reload_displays()
-                    self.status_message.emit("Resolution change reverted to baseline configuration.", "warning")
-                    return
 
         except DisplayModeChangeError as e:
             QMessageBox.critical(
