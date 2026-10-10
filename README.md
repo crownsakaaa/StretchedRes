@@ -1,5 +1,7 @@
 # StretchDesk
 
+![Version](https://img.shields.io/badge/version-1.0.0--beta.1-blue) ![Status](https://img.shields.io/badge/status-beta-orange) ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-brightgreen) ![Python](https://img.shields.io/badge/python-3.11%2B-yellow)
+
 **Windows Display Resolution & Scaling Configuration Assistant**
 
 StretchDesk is a lightweight, production-grade Windows desktop application built with Python 3 and PySide6 (Qt). Its purpose is to help competitive gamers and enthusiasts safely configure custom or lower display resolutions (e.g., 1280x960 4:3, 1440x1080 4:3, 1024x768) and assist with GPU scaling to achieve stretched output on supported monitor hardware and GPU display drivers.
@@ -51,7 +53,7 @@ StretchDesk is a lightweight, production-grade Windows desktop application built
 stretchdesk/
 ├── src/
 │   └── stretchdesk/
-│       ├── __init__.py              # Package version (1.0.0)
+│       ├── __init__.py              # Package version (1.0.0-beta.1)
 │       ├── main.py                  # Entry point (CLI & GUI bootstrap)
 │       ├── models/
 │       │   └── display_mode.py      # DisplayMode, DisplayInfo, ResolutionPreset

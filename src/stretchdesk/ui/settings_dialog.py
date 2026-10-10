@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 from stretchdesk.models.display_mode import DisplayInfo, DisplayMode
 from stretchdesk.services.gpu_detection import GPUInfo
 from stretchdesk.storage.settings_store import AppSettings, ProfileConfig, SettingsStore
+from stretchdesk.ui.styles import DARK_THEME_QSS
 
 
 class SettingsDialog(QDialog):
@@ -45,6 +46,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Settings & Profiles — StretchDesk")
         self.resize(560, 480)
+        self.setStyleSheet(DARK_THEME_QSS)
 
         self.settings_store = settings_store
         self.current_displays = current_displays

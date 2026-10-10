@@ -16,6 +16,7 @@ from stretchdesk.services.display_service import DisplayService
 from stretchdesk.services.recovery_service import RecoveryService
 from stretchdesk.storage.settings_store import SettingsStore
 from stretchdesk.ui.main_window import MainWindow
+from stretchdesk.ui.styles import DARK_THEME_QSS
 
 
 def setup_logging() -> None:
@@ -96,6 +97,7 @@ def main() -> int:
     app.setApplicationName("StretchDesk")
     app.setApplicationVersion(__version__)
     app.setOrganizationName("StretchDesk")
+    app.setStyleSheet(DARK_THEME_QSS)
 
     window = MainWindow()
     window.show()
